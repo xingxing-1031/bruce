@@ -1,0 +1,6 @@
+mcp
+httpx
+fastapi
+uvicorn
+openai
+pydantic

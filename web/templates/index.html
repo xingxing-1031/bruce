@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>布鲁斯 AI</title>
+<style>
+:root{
+  --canvas:#F7F8FC;--sidebar:#EEF1F8;--white:#FFFFFF;--blue:#5B7DB1;
+  --blue-light:#E8EEF6;--green:#6A9B7D;--border:#DADCE0;
+  --text-primary:#202124;--text-secondary:#5F6368;--text-muted:#80868B;
+  --radius-sm:8px;--radius-md:12px;--radius-lg:16px;--radius-pill:24px;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body{
+  height:100%;overflow:hidden;
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-size:14px;color:var(--text-primary);background:var(--canvas);
+}
+.app{display:flex;height:100vh;width:100vw;background:var(--canvas)}
+.sidebar{
+  width:280px;min-width:280px;height:100vh;background:var(--sidebar);
+  display:flex;flex-direction:column;padding:20px;gap:8px;
+  border-right:1px solid var(--border);transition:transform .25s ease;
+}
+.sidebar-header{display:flex;align-items:center;gap:10px;padding:12px}
+.logo{width:36px;height:36px;background:var(--blue);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo-text{color:#FFF;font-size:22px;font-weight:700;line-height:1}
+.app-name{font-size:18px;font-weight:600;color:var(--text-primary)}
+.btn-new-chat{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;height:44px;background:var(--white);border:none;
+  border-radius:var(--radius-pill);font-size:14px;font-weight:500;
+  color:var(--blue);cursor:pointer;transition:box-shadow .15s ease;
+}
+.btn-new-chat:hover{box-shadow:0 1px 3px rgba(60,64,67,.12)}
+.btn-new-chat:active{background:var(--blue-light)}
+.separator{width:100%;height:1px;background:var(--border);margin:4px 0}
+.chat-list-title{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;padding:4px 8px}
+.chat-list-toolbar{display:flex;gap:8px;padding:4px 8px}
+.toolbar-btn{font-size:12px;color:var(--blue);cursor:pointer;padding:2px 6px;border-radius:4px;transition:background .1s}
+.toolbar-btn:hover{background:var(--blue-light)}
+.chat-item .sel-cb{width:16px;height:16px;border:2px solid var(--border);border-radius:3px;flex-shrink:0;display:none;align-items:center;justify-content:center;font-size:10px;color:#fff;transition:all .12s}
+.chat-item.select-mode .sel-cb{display:flex}
+.chat-item.selected .sel-cb{background:var(--blue);border-color:var(--blue)}
+.sidebar-footer{font-size:12px;color:var(--text-secondary);padding:12px 8px;cursor:pointer;transition:color .1s}
+.sidebar-footer:hover{color:var(--blue)}
+.chat-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.chat-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:var(--radius-sm);cursor:pointer;font-size:13px;color:var(--text-primary);transition:background .12s ease;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-item:hover{background:rgba(91,125,177,.06)}
+.chat-item.active{background:var(--blue-light);color:var(--blue);font-weight:500}
+.chat-item-dot{width:6px;height:6px;border-radius:50%;background:var(--blue);flex-shrink:0}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;height:100vh}
+.thread-header{display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 24px;flex-shrink:0}
+.thread-title{font-size:16px;font-weight:500;color:var(--text-primary)}
+.model-badge{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--blue-light);border-radius:var(--radius-sm);font-size:12px;font-weight:500;color:var(--blue)}
+.model-badge::before{content:'';width:8px;height:8px;background:var(--blue);border-radius:50%}
+.header-border{width:100%;height:1px;background:var(--border);flex-shrink:0}
+.conversation{flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:32px 24px;gap:24px}
+.conversation.welcome-mode{justify-content:center}
+.conversation-inner{width:100%;max-width:700px;display:flex;flex-direction:column;gap:24px}
+.message-row{display:flex;gap:10px;width:100%}
+.message-row.user{justify-content:flex-end}
+.message-row.assistant{justify-content:flex-start}
+.message-avatar{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:700;font-size:13px;color:#FFF}
+.message-avatar.ai{background:var(--blue)}
+.message-avatar.user{background:var(--green)}
+.message-bubble{max-width:75%;padding:12px 15px;border-radius:var(--radius-md);line-height:1.6;font-size:13px;color:var(--text-primary)}
+.message-bubble.user{background:var(--blue-light);border-bottom-right-radius:4px}
+.message-bubble.assistant{background:transparent;border-bottom-left-radius:4px}
+.typing{cursor:default;color:var(--text-muted);font-style:italic}
+.welcome-banner{text-align:center;max-width:420px}
+.welcome-banner h2{font-size:22px;font-weight:600;color:var(--text-primary);margin-bottom:12px}
+.welcome-banner p{font-size:14px;color:var(--text-secondary);line-height:1.8;margin-bottom:24px}
+.welcome-banner button{padding:12px 32px;background:var(--blue);color:#fff;border:none;border-radius:var(--radius-pill);font-size:15px;font-weight:500;cursor:pointer;transition:background .15s}
+.welcome-banner button:hover{background:#4A6A95}
+.composer{padding:16px 24px;flex-shrink:0;display:flex;justify-content:center}
+.composer.hidden{display:none}
+.composer-inner{width:100%;max-width:700px;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--white);border:1px solid var(--border);border-radius:var(--radius-md);transition:border-color .15s ease,box-shadow .15s ease}
+.composer-inner:focus-within{border-color:var(--blue);box-shadow:0 1px 6px rgba(91,125,177,.15)}
+.composer-input{flex:1;border:none;outline:none;font-size:13px;font-family:inherit;color:var(--text-primary);background:transparent;resize:none;max-height:100px;overflow-y:auto}
+.composer-input::placeholder{color:var(--text-muted)}
+.btn-send{width:34px;height:34px;background:var(--blue);border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:background .15s ease,opacity .15s ease}
+.btn-send:hover{background:#4A6A95}
+.btn-send:disabled{opacity:.4;cursor:default}
+.btn-send svg{width:16px;height:16px}
+.status-msg{font-size:11px;color:var(--text-muted);padding:4px 0;text-align:center}
+.chat-list::-webkit-scrollbar,.conversation::-webkit-scrollbar{width:4px}
+.chat-list::-webkit-scrollbar-thumb,.conversation::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+@media(max-width:768px){
+  .sidebar{position:fixed;top:0;left:0;z-index:50;transform:translateX(-100%);box-shadow:2px 0 12px rgba(0,0,0,.08)}
+  .sidebar.open{transform:translateX(0)}
+  .conversation{padding:24px 16px}.conversation-inner{max-width:100%}
+  .composer{padding:12px 16px}.message-bubble{max-width:85%}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo"><span class="logo-text">B</span></div>
+    <span class="app-name">布鲁斯</span>
+  </div>
+  <button class="btn-new-chat" onclick="newChat()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    新建对话
+  </button>
+  <div class="separator"></div>
+  <div class="chat-list-toolbar" id="chatToolbar" style="display:none">
+    <span class="toolbar-btn" onclick="selectAll()">全选</span>
+    <span class="toolbar-btn" style="color:#d32f2f" onclick="deleteSelected()">删除选中</span>
+    <span class="toolbar-btn" onclick="cancelSelect()">取消</span>
+  </div>
+  <div class="chat-list-title">最近对话</div>
+  <nav class="chat-list" id="chatList"></nav>
+  <div class="sidebar-footer" onclick="toggleSelectMode()">管理对话</div>
+</aside>
+
+<main class="main">
+  <div class="thread-header">
+    <span class="thread-title">布鲁斯 AI · 对话</span>
+    <span class="model-badge" id="modelBadge">qwen3:8b</span>
+  </div>
+  <div class="header-border"></div>
+
+  <div class="conversation welcome-mode" id="conversation">
+    <div class="conversation-inner" id="convInner">
+      <div class="welcome-banner">
+        <h2>你好，我是布鲁斯</h2>
+        <p>我们该干什么</p>
+        <button onclick="startChat()">开始对话</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="composer hidden" id="composer">
+    <div class="composer-inner">
+      <textarea class="composer-input" id="composerInput" placeholder="输入消息……" rows="1"
+        onkeydown="handleKeyDown(event)" oninput="autoResize(this)"></textarea>
+      <button class="btn-send" id="sendBtn" onclick="send()">
+        <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z" fill="#FFF"/></svg>
+      </button>
+    </div>
+  </div>
+</main>
+</div>
+
+<script>
+const convInner=document.getElementById('convInner');
+const input=document.getElementById('composerInput');
+const btn=document.getElementById('sendBtn');
+const chatList=document.getElementById('chatList');
+const composer=document.getElementById('composer');
+const conversation=document.getElementById('conversation');
+let currentSessionId=null,currentItemEl=null;
+let newChatCount=0; // 新建对话计数器（不含"当前对话"）
+
+function scroll(){conversation.scrollTop=conversation.scrollHeight}
+
+function showWelcome(){
+  document.querySelectorAll('.chat-item').forEach(i=>i.classList.remove('active'));
+  currentSessionId=null;currentItemEl=null;
+  conversation.classList.add('welcome-mode');
+  composer.classList.add('hidden');
+  convInner.innerHTML='<div class="welcome-banner"><h2>你好，我是布鲁斯</h2><p>我们该干什么</p><button onclick="startChat()">开始对话</button></div>';
+}
+
+function enterChat(){conversation.classList.remove('welcome-mode');composer.classList.remove('hidden')}
+
+async function startChat(){
+  // 找是否已有"当前对话"
+  const r0=await fetch('/sessions');
+  const all=(await r0.json()).sessions;
+  const existing=all.find(s=>s.title==='当前对话');
+  if(existing && existing.count===0){
+    // 有空的"当前对话"→直接激活它
+    const item=document.querySelector('.chat-item[data-session-id="'+existing.id+'"]');
+    if(item){loadSession(existing.id,item);return;}
+  }
+  // 没有→创建新的
+  const r=await fetch('/new_chat',{method:'POST'});
+  const d=await r.json();
+  currentSessionId=d.session_id;
+  await fetch('/sessions/'+currentSessionId+'/rename',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:'当前对话'})});
+
+  const item=document.createElement('div');
+  item.className='chat-item active';
+  item.dataset.sessionId=currentSessionId;
+  item.innerHTML='<span class="sel-cb">✓</span><span class="chat-item-dot"></span><span class="chat-label">当前对话</span>';
+  item.onclick=function(){loadSession(currentSessionId,item)};
+  item.oncontextmenu=function(e){e.preventDefault();showCtxMenu(e,currentSessionId,item)};
+  const first=chatList.firstChild;
+  if(first)chatList.insertBefore(item,first);else chatList.appendChild(item);
+  document.querySelectorAll('.chat-item').forEach(i=>i.classList.remove('active'));
+  item.classList.add('active');
+  currentItemEl=item;
+
+  convInner.innerHTML='';
+  const row=document.createElement('div');row.className='message-row assistant';
+  row.innerHTML='<div class="message-avatar ai">B</div><div class="message-bubble assistant">布鲁斯已准备就绪</div>';
+  convInner.appendChild(row);
+  enterChat();input.focus();
+}
+
+async function newChat(){
+  newChatCount++;
+  const r=await fetch('/new_chat',{method:'POST'});
+  const d=await r.json();
+  currentSessionId=d.session_id;
+
+  const label='新对话 '+newChatCount;
+  const item=document.createElement('div');
+  item.className='chat-item active';
+  item.dataset.sessionId=currentSessionId;
+  item.innerHTML='<span class="sel-cb">✓</span><span class="chat-item-dot"></span><span class="chat-label">'+label+'</span>';
+  item.onclick=function(){loadSession(currentSessionId,item)};
+  item.oncontextmenu=function(e){e.preventDefault();showCtxMenu(e,currentSessionId,item)};
+  chatList.prepend(item);
+  document.querySelectorAll('.chat-item').forEach(i=>i.classList.remove('active'));
+  item.classList.add('active');
+  currentItemEl=item;
+
+  enterChat();
+  convInner.innerHTML='';
+  const row=document.createElement('div');row.className='message-row assistant';
+  row.innerHTML='<div class="message-avatar ai">B</div><div class="message-bubble assistant">这是一段新对话，告诉布鲁斯你的需求</div>';
+  convInner.appendChild(row);
+  input.focus();
+}
+
+async function loadSession(sid,el){
+  if(selectMode){
+    el.classList.toggle('selected');return;
+  }
+  document.querySelectorAll('.chat-item').forEach(i=>i.classList.remove('active'));
+  el.classList.add('active');
+  currentItemEl=el;currentSessionId=sid;
+  const r=await fetch('/sessions/'+sid);
+  const d=await r.json();
+  enterChat();convInner.innerHTML='';
+  if(d.messages.length===0){
+    // 空对话：根据标题判断显示哪种提示
+    let hint='这是一段新对话，告诉布鲁斯你的需求';
+    if(d.title==='当前对话')hint='布鲁斯已准备就绪';
+    const row=document.createElement('div');row.className='message-row assistant';
+    row.innerHTML='<div class="message-avatar ai">B</div><div class="message-bubble assistant">'+hint+'</div>';
+    convInner.appendChild(row);
+  }else{
+    d.messages.forEach(m=>addMsg(m.content,m.role==='user'?'user':'assistant'));
+  }
+  scroll();
+}
+
+function addMsg(text,role){
+  const row=document.createElement('div');row.className='message-row '+role;
+  row.innerHTML=(role==='user')
+    ?'<div class="message-bubble user">'+esc(text)+'</div><div class="message-avatar user">我</div>'
+    :'<div class="message-avatar ai">B</div><div class="message-bubble assistant">'+esc(text)+'</div>';
+  convInner.appendChild(row);scroll();return row;
+}
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function addStatus(t){const d=document.createElement('div');d.className='status-msg';d.textContent=t;convInner.appendChild(d);scroll();return d}
+function autoResize(ta){ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,100)+'px'}
+function handleKeyDown(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}
+
+async function send(){
+  const text=input.value.trim();
+  if(!text||btn.disabled)return;
+  addMsg(text,'user');
+  input.value='';input.style.height='auto';btn.disabled=true;
+
+  const bub=document.createElement('div');bub.className='message-bubble assistant typing';bub.textContent='思考中……';
+  const row=document.createElement('div');row.className='message-row assistant';
+  row.innerHTML='<div class="message-avatar ai">B</div>';row.appendChild(bub);
+  convInner.appendChild(row);scroll();
+  let statusEl=null,hasContent=false;
+
+  try{
+    const r=await fetch('/chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,session_id:currentSessionId})});
+    const reader=r.body.getReader();const decoder=new TextDecoder();let buf='';
+    while(true){
+      const{done,value}=await reader.read();if(done)break;
+      buf+=decoder.decode(value,{stream:true});
+      const lines=buf.split('\n');buf=lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data:'))continue;
+        try{const d=JSON.parse(line.slice(5));
+          if(d.type==='plan'){if(statusEl)statusEl.remove();statusEl=addStatus('分析中……')}
+          else if(d.type==='status'){if(statusEl)statusEl.remove();statusEl=addStatus(d.data)}
+          else if(d.type==='token'){if(statusEl){statusEl.remove();statusEl=null}if(!hasContent){bub.className='message-bubble assistant';bub.textContent='';hasContent=true}bub.appendChild(document.createTextNode(d.data))}
+          else if(d.type==='title'){const el=document.querySelector('.chat-item[data-session-id="'+(d.session_id||currentSessionId)+'"]');if(el)el.querySelector('.chat-label').textContent=d.data}
+          else if(d.type==='done'){if(d.session_id)currentSessionId=d.session_id;if(statusEl)statusEl.remove()}
+          scroll();
+        }catch(e){}
+      }
+    }
+  }catch(e){bub.textContent='出错了：'+e.message;bub.className='message-bubble assistant'}
+  if(!hasContent){bub.textContent='未收到回复';bub.className='message-bubble assistant'}
+  btn.disabled=false;input.focus();
+}
+
+// 右键菜单
+const ctxMenu=document.createElement('div');
+ctxMenu.id='ctxMenu';
+ctxMenu.style.cssText='position:fixed;background:#fff;border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:0 4px 12px rgba(0,0,0,.08);padding:4px 0;z-index:200;display:none;min-width:120px';
+ctxMenu.innerHTML='<div class="ctx-item" onclick="renameSession()">重命名</div><div class="ctx-item" style="color:#d32f2f" onclick="deleteSession()">删除</div>';
+document.body.appendChild(ctxMenu);
+const s=document.createElement('style');s.textContent='.ctx-item{padding:8px 16px;font-size:13px;cursor:pointer;transition:background .1s}.ctx-item:hover{background:var(--blue-light)}';document.head.appendChild(s);
+let ctxSessionId=null,ctxItemEl=null;
+function showCtxMenu(e,sid,item){ctxSessionId=sid;ctxItemEl=item;ctxMenu.style.display='block';ctxMenu.style.left=e.clientX+'px';ctxMenu.style.top=e.clientY+'px';e.preventDefault()}
+document.addEventListener('click',()=>ctxMenu.style.display='none');
+
+async function renameSession(){
+  if(!ctxSessionId)return;
+  const t=prompt('重命名：',ctxItemEl.querySelector('.chat-label').textContent);
+  if(!t||!t.trim())return;
+  await fetch('/sessions/'+ctxSessionId+'/rename',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t.trim()})});
+  ctxItemEl.querySelector('.chat-label').textContent=t.trim();ctxMenu.style.display='none';
+}
+async function deleteSession(){
+  if(!ctxSessionId||!confirm('删除？'))return;
+  await fetch('/sessions/'+ctxSessionId,{method:'DELETE'});ctxItemEl.remove();ctxMenu.style.display='none';
+  if(ctxSessionId===currentSessionId)showWelcome();
+}
+
+// ── 多选删除 ──
+let selectMode=false;
+function toggleSelectMode(){
+  selectMode=!selectMode;
+  document.getElementById('chatToolbar').style.display=selectMode?'flex':'none';
+  const items=document.querySelectorAll('.chat-item');
+  items.forEach(i=>{
+    if(selectMode)i.classList.add('select-mode');else{i.classList.remove('select-mode','selected')}
+  });
+  if(!selectMode)document.querySelectorAll('.chat-item.selected').forEach(i=>i.classList.remove('selected'));
+}
+function selectAll(){
+  document.querySelectorAll('.chat-item.select-mode').forEach(i=>i.classList.add('selected'));
+}
+function cancelSelect(){toggleSelectMode()}
+async function deleteSelected(){
+  const selected=document.querySelectorAll('.chat-item.selected');
+  if(selected.length===0||!confirm('删除选中的 '+selected.length+' 个对话？'))return;
+  let wasCurrentDeleted=false;
+  for(const el of selected){
+    if(el.dataset.sessionId===currentSessionId)wasCurrentDeleted=true;
+    await fetch('/sessions/'+el.dataset.sessionId,{method:'DELETE'});
+    el.remove();
+  }
+  cancelSelect();
+  if(wasCurrentDeleted)showWelcome();
+}
+showWelcome();
+
+// 启动时加载侧边栏（但不激活任何对话）
+(async()=>{
+  const r=await fetch('/sessions');
+  const d=await r.json();
+  chatList.innerHTML='';
+  // 按创建时间正序排列
+  const items=d.sessions;
+  // 空对话编号
+  let emptyIdx=0;
+  for(const s of items){
+    let label=s.title;
+    // 后端 title 还是"新对话"且无消息 → 按顺序编号
+    if(s.title==='新对话' && s.count===0){
+      emptyIdx++;
+      label='新对话 '+emptyIdx;
+    }
+    const item=document.createElement('div');
+    item.className='chat-item';
+    item.dataset.sessionId=s.id;
+    item.innerHTML='<span class="sel-cb">✓</span><span class="chat-item-dot"></span><span class="chat-label">'+esc(label)+'</span>';
+    item.onclick=function(){loadSession(s.id,item)};
+    item.oncontextmenu=function(e){e.preventDefault();showCtxMenu(e,s.id,item)};
+    chatList.prepend(item);
+  }
+  // 新对话计数器：扫描已渲染的侧边栏标签
+  newChatCount=0;
+  for(const el of document.querySelectorAll('.chat-item')){
+    const lbl=el.querySelector('.chat-label');
+    if(lbl){
+      const m=lbl.textContent.match(/^新对话 (\d+)$/);
+      if(m){const n=parseInt(m[1]);if(n>newChatCount)newChatCount=n;}
+    }
+  }
+})();
+</script>
+</body>
+</html>
